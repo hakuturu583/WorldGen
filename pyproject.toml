@@ -35,12 +35,20 @@ dependencies = [
     "viser @ git+https://github.com/ZiYang-xie/viser.git", # Modified viser to show double-side texture mesh to better view the scene
     "UniK3D @ git+https://github.com/lpiccinelli-eth/UniK3D.git",
     "setuptools>=60.0.0,<70.0.0",
+    "gsplat>=1.5.3",
+    "opencv-python>=4.8.0",
+    "imageio[ffmpeg]>=2.34.0",
+    "carla",
+    "sharp"
 ]
 
 [project.optional-dependencies]
 sharp = [
     "sharp @ git+https://github.com/apple/ml-sharp.git",
 ]
+
+[tool.uv.sources]
+carla = { path = "carla_wheels/carla-0.10.0-cp311-cp311-linux_x86_64.whl" }
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -38,6 +38,11 @@ Thumbs.db
 .idea/
 output/
 
+# CARLA Integration outputs
+carla_output/
+*.mp4
+panorama.png
+
 # Testing
 .pytest_cache/
 .coverage

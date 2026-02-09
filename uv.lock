@@ -250,6 +250,14 @@ wheels = [
 ]
 
 [[package]]
+name = "carla"
+version = "0.10.0"
+source = { path = "carla_wheels/carla-0.10.0-cp311-cp311-linux_x86_64.whl" }
+wheels = [
+    { filename = "carla-0.10.0-cp311-cp311-linux_x86_64.whl", hash = "sha256:c3539e7e1e5c06a2020546690375ff7ebe219a5269d4449c37c8946153976bde" },
+]
+
+[[package]]
 name = "certifi"
 version = "2026.1.4"
 source = { registry = "https://pypi.org/simple" }
@@ -4119,16 +4127,21 @@ name = "worldgen"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "carla" },
     { name = "diffusers" },
     { name = "einops" },
+    { name = "gsplat" },
+    { name = "imageio", extra = ["ffmpeg"] },
     { name = "nunchaku" },
     { name = "open3d" },
+    { name = "opencv-python" },
     { name = "peft" },
     { name = "pillow" },
     { name = "py360convert" },
     { name = "scikit-image" },
     { name = "sentencepiece" },
     { name = "setuptools" },
+    { name = "sharp" },
     { name = "torch" },
     { name = "torchvision" },
     { name = "transformers" },
@@ -4145,16 +4158,21 @@ sharp = [
 
 [package.metadata]
 requires-dist = [
+    { name = "carla", path = "carla_wheels/carla-0.10.0-cp311-cp311-linux_x86_64.whl" },
     { name = "diffusers", specifier = ">=0.33.1" },
     { name = "einops", specifier = ">=0.7.0" },
+    { name = "gsplat", specifier = ">=1.5.3" },
+    { name = "imageio", extras = ["ffmpeg"], specifier = ">=2.34.0" },
     { name = "nunchaku", url = "https://github.com/mit-han-lab/nunchaku/releases/download/v0.2.0/nunchaku-0.2.0+torch2.7-cp311-cp311-linux_x86_64.whl" },
     { name = "open3d", specifier = ">=0.19.0" },
+    { name = "opencv-python", specifier = ">=4.8.0" },
     { name = "peft", specifier = ">=0.7.1" },
     { name = "pillow", specifier = ">=8.0.0" },
     { name = "py360convert", specifier = ">=0.1.0" },
     { name = "scikit-image", specifier = ">=0.24.0" },
     { name = "sentencepiece", specifier = ">=0.2.0" },
     { name = "setuptools", specifier = ">=60.0.0,<70.0.0" },
+    { name = "sharp" },
     { name = "sharp", marker = "extra == 'sharp'", git = "https://github.com/apple/ml-sharp.git" },
     { name = "torch", specifier = ">=2.7.0" },
     { name = "torchvision", specifier = ">=0.22.0" },

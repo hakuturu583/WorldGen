@@ -171,6 +171,50 @@ pip install iopaint --no-dependencies
  splat = worldgen._generate_world(pano_image=pano_image)
 ```
 
+## 🚗 CARLA Integration
+
+WorldGen now supports integration with [CARLA Simulator](https://carla.org/) for autonomous driving and robotics applications!
+
+### Features
+- **Autonomous NPC Control**: Traffic Manager-controlled NPC vehicle
+- **360° Camera System**: 6 cameras mounted at 60° intervals for full surround view
+- **GS Generation**: Generate Gaussian Splatting from captured camera images
+- **Video Output**: Render from 6 viewpoints and output as video (2×3 grid)
+
+### Quick Start
+
+```bash
+# Install additional dependencies for CARLA
+pip install opencv-python imageio[ffmpeg]
+
+# Set up environment variables
+export CARLA_EXECUTABLE=/path/to/carla/CarlaUnreal.sh
+
+# One-line execution (uses default city street prompt)
+./run_carla.sh
+
+# Or with custom prompt
+./run_carla.sh "A busy downtown intersection" 15
+
+# Or using full command
+python carla_integration_simple.py \
+  --start_carla \
+  --prompt "A modern city street with buildings" \
+  --simulation_time 10
+```
+
+**Optional:** Add alias to `~/.bashrc` for even easier access:
+```bash
+# Add these lines (see bashrc_alias.sh for details)
+export CARLA_EXECUTABLE="/path/to/carla/CarlaUnreal.sh"
+alias carla-worldgen='cd /path/to/WorldGen && ./run_carla.sh'
+
+# Then use anywhere:
+carla-worldgen "An urban highway with skyscrapers" 20
+```
+
+For detailed instructions, see [CARLA_INTEGRATION.md](./CARLA_INTEGRATION.md).
+
 ## ⭐️ Star History
 Give a star to WorldGen if you like it!
 [![Star History Chart](https://api.star-history.com/svg?repos=ZiYang-xie/WorldGen&type=Date)](https://www.star-history.com/#ZiYang-xie/WorldGen&Date)
