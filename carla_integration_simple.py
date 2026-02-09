@@ -687,7 +687,7 @@ class CARLAWorldGenSimple:
                     npc_yaw_worldgen_deg = np.rad2deg(npc_yaw_worldgen_rad)
 
                     # Camera angle relative to NPC (in WorldGen coordinate system)
-                    camera_yaw_deg = npc_yaw_worldgen_deg + angle
+                    camera_yaw_deg = npc_yaw_worldgen_deg - angle
                     camera_yaw_rad = np.deg2rad(camera_yaw_deg)
 
                     # Build rotation matrix for camera orientation
