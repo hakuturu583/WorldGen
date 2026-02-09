@@ -39,7 +39,7 @@ dependencies = [
     "opencv-python>=4.8.0",
     "imageio[ffmpeg]>=2.34.0",
     "carla",
-    "sharp"
+    "sharp",
 ]
 
 [project.optional-dependencies]

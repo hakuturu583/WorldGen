@@ -5,10 +5,12 @@ from nunchaku.lora.flux.compose import compose_lora
 import re
 from typing import Dict, Tuple, List
 
+
 def get_block_number(key):
     """Extract block number from key if present."""
-    match = re.search(r'single_transformer_blocks\.(\d+)', key)
+    match = re.search(r"single_transformer_blocks\.(\d+)", key)
     return int(match.group(1)) if match else None
+
 
 def load_and_fix_lora(lora_path: str) -> Tuple[Dict[str, torch.Tensor], float]:
     """Load and fix LoRA weights, ensuring all required components are present."""
@@ -24,7 +26,7 @@ def load_and_fix_lora(lora_path: str) -> Tuple[Dict[str, torch.Tensor], float]:
     rank = first_tensor.shape[0]
     in_features = first_tensor.shape[1]
     reference_dtype = first_tensor.dtype
-    
+
     # Define required components for each block type with their specific shapes
     single_block_components = {
         "attn.to_k.lora_A.weight": (rank, in_features),
@@ -38,9 +40,9 @@ def load_and_fix_lora(lora_path: str) -> Tuple[Dict[str, torch.Tensor], float]:
         "proj_mlp.lora_A.weight": (rank, in_features),
         "proj_mlp.lora_B.weight": (in_features * 4, rank),  # 12288 = 3072 * 4
         "proj_out.lora_A.weight": (rank, in_features * 5),  # 15360 = 3072 * 5
-        "proj_out.lora_B.weight": (in_features, rank)
+        "proj_out.lora_B.weight": (in_features, rank),
     }
-    
+
     transformer_block_components = {
         "attn.add_k_proj.lora_A.weight": (rank, in_features),
         "attn.add_k_proj.lora_B.weight": (in_features, rank),
@@ -63,15 +65,21 @@ def load_and_fix_lora(lora_path: str) -> Tuple[Dict[str, torch.Tensor], float]:
         "ff.net.2.lora_A.weight": (rank, in_features * 4),  # 12288 = 3072 * 4
         "ff.net.2.lora_B.weight": (in_features, rank),
         "ff_context.net.0.proj.lora_A.weight": (rank, in_features),
-        "ff_context.net.0.proj.lora_B.weight": (in_features * 4, rank),  # 12288 = 3072 * 4
+        "ff_context.net.0.proj.lora_B.weight": (
+            in_features * 4,
+            rank,
+        ),  # 12288 = 3072 * 4
         "ff_context.net.2.lora_A.weight": (rank, in_features * 4),  # 12288 = 3072 * 4
         "ff_context.net.2.lora_B.weight": (in_features, rank),
         "norm1.linear.lora_A.weight": (rank, in_features),
         "norm1.linear.lora_B.weight": (in_features * 6, rank),  # 18432 = 3072 * 6
         "norm1_context.linear.lora_A.weight": (rank, in_features),
-        "norm1_context.linear.lora_B.weight": (in_features * 6, rank)  # 18432 = 3072 * 6
+        "norm1_context.linear.lora_B.weight": (
+            in_features * 6,
+            rank,
+        ),  # 18432 = 3072 * 6
     }
-    
+
     # Create missing weights for single transformer blocks (0-28)
     for block_num in range(29):  # Example LoRA has blocks 0-28
         for component, shape in single_block_components.items():
@@ -79,7 +87,9 @@ def load_and_fix_lora(lora_path: str) -> Tuple[Dict[str, torch.Tensor], float]:
             if key not in state_dict:
                 # Use very small random values instead of zeros to ensure proper storage
                 # This is necessary because nunchaku's C++ backend doesn't handle zero tensors well
-                state_dict[key] = torch.randn(shape, dtype=reference_dtype, device='cpu') * 1e-10
+                state_dict[key] = (
+                    torch.randn(shape, dtype=reference_dtype, device="cpu") * 1e-10
+                )
 
     # Create missing weights for transformer blocks (0-28)
     for block_num in range(29):  # Example LoRA has blocks 0-28
@@ -87,15 +97,20 @@ def load_and_fix_lora(lora_path: str) -> Tuple[Dict[str, torch.Tensor], float]:
             key = f"transformer.transformer_blocks.{block_num}.{component}"
             if key not in state_dict:
                 # Use very small random values instead of zeros to ensure proper storage
-                state_dict[key] = torch.randn(shape, dtype=reference_dtype, device='cpu') * 1e-10
-    
+                state_dict[key] = (
+                    torch.randn(shape, dtype=reference_dtype, device="cpu") * 1e-10
+                )
+
     # Return the state dict and weight (1.0 for now)
     return state_dict, 1.0
 
-def compose_lora_with_fixes(lora_paths: List[Tuple[str, float]]) -> Dict[str, torch.Tensor]:
+
+def compose_lora_with_fixes(
+    lora_paths: List[Tuple[str, float]]
+) -> Dict[str, torch.Tensor]:
     """Compose multiple LoRAs after fixing any missing keys."""
     # Load and fix each LoRA
     fixed_loras = [load_and_fix_lora(path) for path, weight in lora_paths]
-    
+
     # Compose the fixed LoRAs
-    return compose_lora(fixed_loras) 
+    return compose_lora(fixed_loras)

@@ -15,11 +15,11 @@ class CubemapFaces(NamedTuple):
     """Container for 6 cubemap face images."""
 
     front: torch.Tensor  # +Z direction
-    back: torch.Tensor   # -Z direction
+    back: torch.Tensor  # -Z direction
     right: torch.Tensor  # +X direction
-    left: torch.Tensor   # -X direction
-    up: torch.Tensor     # -Y direction (looking up)
-    down: torch.Tensor   # +Y direction (looking down)
+    left: torch.Tensor  # -X direction
+    up: torch.Tensor  # -Y direction (looking up)
+    down: torch.Tensor  # +Y direction (looking down)
 
 
 class PerspectiveView(NamedTuple):
@@ -59,11 +59,15 @@ def equirectangular_to_direction(
 
     return dx, dy, dz
 
-def rotate_quaternions(quaternions: torch.Tensor, rotation: torch.Tensor) -> torch.Tensor:
+
+def rotate_quaternions(
+    quaternions: torch.Tensor, rotation: torch.Tensor
+) -> torch.Tensor:
     from sharp.utils.linalg import (
         quaternions_from_rotation_matrices,
         rotation_matrices_from_quaternions,
     )
+
     rot_matrices = rotation_matrices_from_quaternions(quaternions)
     rot_matrices_world = rotation @ rot_matrices
     return quaternions_from_rotation_matrices(rot_matrices_world)
@@ -128,7 +132,7 @@ def get_cubemap_face_params(device: torch.device) -> dict:
     """
     return {
         "front": (
-            torch.tensor([0.0, 0.0, 1.0], device=device),   # Looking at +Z
+            torch.tensor([0.0, 0.0, 1.0], device=device),  # Looking at +Z
             torch.tensor([0.0, -1.0, 0.0], device=device),  # World -Y is up in image
         ),
         "back": (
@@ -136,7 +140,7 @@ def get_cubemap_face_params(device: torch.device) -> dict:
             torch.tensor([0.0, -1.0, 0.0], device=device),  # World -Y is up in image
         ),
         "right": (
-            torch.tensor([1.0, 0.0, 0.0], device=device),   # Looking at +X
+            torch.tensor([1.0, 0.0, 0.0], device=device),  # Looking at +X
             torch.tensor([0.0, -1.0, 0.0], device=device),  # World -Y is up in image
         ),
         "left": (
@@ -144,12 +148,16 @@ def get_cubemap_face_params(device: torch.device) -> dict:
             torch.tensor([0.0, -1.0, 0.0], device=device),  # World -Y is up in image
         ),
         "up": (
-            torch.tensor([0.0, -1.0, 0.0], device=device),  # Looking at -Y (up in world)
+            torch.tensor(
+                [0.0, -1.0, 0.0], device=device
+            ),  # Looking at -Y (up in world)
             torch.tensor([0.0, 0.0, -1.0], device=device),  # World -Z is up in image
         ),
         "down": (
-            torch.tensor([0.0, 1.0, 0.0], device=device),   # Looking at +Y (down in world)
-            torch.tensor([0.0, 0.0, 1.0], device=device),   # World +Z is up in image
+            torch.tensor(
+                [0.0, 1.0, 0.0], device=device
+            ),  # Looking at +Y (down in world)
+            torch.tensor([0.0, 0.0, 1.0], device=device),  # World +Z is up in image
         ),
     }
 
@@ -196,7 +204,7 @@ def extract_perspective_from_equirectangular(
     dz_cam = torch.ones_like(dx_cam)
 
     # Normalize directions
-    norm = torch.sqrt(dx_cam**2 + dy_cam**2 + dz_cam**2)
+    norm = torch.sqrt(dx_cam ** 2 + dy_cam ** 2 + dz_cam ** 2)
     dx_cam = dx_cam / norm
     dy_cam = dy_cam / norm
     dz_cam = dz_cam / norm
@@ -292,7 +300,9 @@ def cubemap_to_equirectangular(
     abs_dz = torch.abs(dz)
 
     # Initialize output
-    equirect = torch.zeros(channels, output_height, output_width, device=device, dtype=dtype)
+    equirect = torch.zeros(
+        channels, output_height, output_width, device=device, dtype=dtype
+    )
 
     # Face data
     face_data = [
@@ -329,7 +339,9 @@ def cubemap_to_equirectangular(
         grid_y = v.clamp(-1, 1)
 
         # Create grid for sampling
-        grid = torch.stack([grid_x, grid_y], dim=-1).unsqueeze(0).unsqueeze(0)  # (1, 1, N, 2)
+        grid = (
+            torch.stack([grid_x, grid_y], dim=-1).unsqueeze(0).unsqueeze(0)
+        )  # (1, 1, N, 2)
         face_batch = face_img.unsqueeze(0)  # (1, C, H, W)
 
         sampled = F.grid_sample(
@@ -386,12 +398,16 @@ def get_cubemap_intrinsics(face_size: int, device: torch.device) -> torch.Tensor
     cx = (face_size - 1) / 2.0
     cy = (face_size - 1) / 2.0
 
-    intrinsics = torch.tensor([
-        [f_px, 0.0, cx, 0.0],
-        [0.0, f_px, cy, 0.0],
-        [0.0, 0.0, 1.0, 0.0],
-        [0.0, 0.0, 0.0, 1.0],
-    ], device=device, dtype=torch.float32)
+    intrinsics = torch.tensor(
+        [
+            [f_px, 0.0, cx, 0.0],
+            [0.0, f_px, cy, 0.0],
+            [0.0, 0.0, 1.0, 0.0],
+            [0.0, 0.0, 0.0, 1.0],
+        ],
+        device=device,
+        dtype=torch.float32,
+    )
 
     return intrinsics
 
@@ -433,11 +449,15 @@ def get_overlapping_view_params(
     # Horizontal ring at horizon (elevation = 0)
     for i in range(num_horizontal):
         angle = 2 * math.pi * i / num_horizontal
-        forward = torch.tensor([
-            math.sin(angle),
-            0.0,
-            math.cos(angle),
-        ], device=device, dtype=torch.float32)
+        forward = torch.tensor(
+            [
+                math.sin(angle),
+                0.0,
+                math.cos(angle),
+            ],
+            device=device,
+            dtype=torch.float32,
+        )
         up = torch.tensor([0.0, -1.0, 0.0], device=device, dtype=torch.float32)
         views[f"h{i}"] = (forward, up)
 
@@ -460,22 +480,30 @@ def get_overlapping_view_params(
         # Upper ring
         for i in range(num_horizontal // 2):
             angle = 2 * math.pi * i / (num_horizontal // 2)
-            forward = torch.tensor([
-                cos_el * math.sin(angle),
-                -sin_el,  # Looking upward
-                cos_el * math.cos(angle),
-            ], device=device, dtype=torch.float32)
+            forward = torch.tensor(
+                [
+                    cos_el * math.sin(angle),
+                    -sin_el,  # Looking upward
+                    cos_el * math.cos(angle),
+                ],
+                device=device,
+                dtype=torch.float32,
+            )
             up = torch.tensor([0.0, -1.0, 0.0], device=device, dtype=torch.float32)
             views[f"upper{i}"] = (forward, up)
 
         # Lower ring
         for i in range(num_horizontal // 2):
             angle = 2 * math.pi * i / (num_horizontal // 2)
-            forward = torch.tensor([
-                cos_el * math.sin(angle),
-                sin_el,  # Looking downward
-                cos_el * math.cos(angle),
-            ], device=device, dtype=torch.float32)
+            forward = torch.tensor(
+                [
+                    cos_el * math.sin(angle),
+                    sin_el,  # Looking downward
+                    cos_el * math.cos(angle),
+                ],
+                device=device,
+                dtype=torch.float32,
+            )
             up = torch.tensor([0.0, -1.0, 0.0], device=device, dtype=torch.float32)
             views[f"lower{i}"] = (forward, up)
 
@@ -509,13 +537,15 @@ def extract_overlapping_views(
         image = extract_perspective_from_equirectangular(
             equirect, forward, up, fov_deg=fov_deg, output_size=view_size
         )
-        views.append(OverlappingView(
-            name=name,
-            image=image,
-            forward=forward,
-            up=up,
-            fov_deg=fov_deg,
-        ))
+        views.append(
+            OverlappingView(
+                name=name,
+                image=image,
+                forward=forward,
+                up=up,
+                fov_deg=fov_deg,
+            )
+        )
 
     return views
 
@@ -622,11 +652,15 @@ def merge_with_consensus(
     all_opacities = []
     all_view_weights = []
 
-    for view_id, (gaussians, view_forward) in enumerate(zip(gaussians_list, view_forwards)):
+    for view_id, (gaussians, view_forward) in enumerate(
+        zip(gaussians_list, view_forwards)
+    ):
         positions = gaussians.mean_vectors[0]  # (N, 3)
 
         # Compute weight based on distance from view center
-        weights = compute_view_weight(positions, view_forward, fov_deg, falloff_start=0.6)
+        weights = compute_view_weight(
+            positions, view_forward, fov_deg, falloff_start=0.6
+        )
 
         all_positions.append(positions)
         all_singular_values.append(gaussians.singular_values[0])
@@ -644,16 +678,16 @@ def merge_with_consensus(
     view_weights = torch.cat(all_view_weights, dim=0)
 
     n_total = positions.shape[0]
-    
+
     depths = positions.norm(dim=-1)
     voxel_indices = (positions / voxel_size).long()
     voxel_min = voxel_indices.min(dim=0).values
     voxel_indices = voxel_indices - voxel_min
     voxel_max = voxel_indices.max(dim=0).values + 1
     voxel_1d = (
-        voxel_indices[:, 0] * voxel_max[1] * voxel_max[2] +
-        voxel_indices[:, 1] * voxel_max[2] +
-        voxel_indices[:, 2]
+        voxel_indices[:, 0] * voxel_max[1] * voxel_max[2]
+        + voxel_indices[:, 1] * voxel_max[2]
+        + voxel_indices[:, 2]
     )
 
     # Get unique voxels and inverse mapping
@@ -661,22 +695,30 @@ def merge_with_consensus(
     n_voxels = len(unique_voxels)
 
     weighted_depths = depths * view_weights
-    voxel_weighted_depth_sum = torch.zeros(n_voxels, device=device, dtype=positions.dtype)
+    voxel_weighted_depth_sum = torch.zeros(
+        n_voxels, device=device, dtype=positions.dtype
+    )
     voxel_weighted_depth_sum.scatter_add_(0, inverse_indices, weighted_depths)
     voxel_weight_sum = torch.zeros(n_voxels, device=device, dtype=positions.dtype)
     voxel_weight_sum.scatter_add_(0, inverse_indices, view_weights)
     voxel_count = torch.zeros(n_voxels, device=device, dtype=torch.long)
-    voxel_count.scatter_add_(0, inverse_indices, torch.ones(n_total, device=device, dtype=torch.long))
+    voxel_count.scatter_add_(
+        0, inverse_indices, torch.ones(n_total, device=device, dtype=torch.long)
+    )
 
     voxel_consensus_depth = voxel_weighted_depth_sum / (voxel_weight_sum + 1e-8)
     consensus_depth_per_gaussian = voxel_consensus_depth[inverse_indices]
     count_per_gaussian = voxel_count[inverse_indices]
 
-    rel_diff = torch.abs(depths - consensus_depth_per_gaussian) / (consensus_depth_per_gaussian + 1e-6)
+    rel_diff = torch.abs(depths - consensus_depth_per_gaussian) / (
+        consensus_depth_per_gaussian + 1e-6
+    )
     depth_weight = (1.0 - rel_diff / depth_tolerance).clamp(0, 1)
     depth_weight = depth_weight * depth_weight * (3 - 2 * depth_weight)
 
-    consensus_weights = torch.where(count_per_gaussian > 1, depth_weight, torch.ones_like(depth_weight))
+    consensus_weights = torch.where(
+        count_per_gaussian > 1, depth_weight, torch.ones_like(depth_weight)
+    )
 
     final_opacities = opacities * view_weights * consensus_weights
 

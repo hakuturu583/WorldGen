@@ -15,6 +15,7 @@ from worldgen import WorldGen
 import open3d as o3d
 import trimesh
 
+
 def quaternion_slerp(q1, q2, t):
     """Spherical linear interpolation between quaternions."""
     q1 = np.array(q1)
@@ -51,26 +52,36 @@ class ViserServer:
         if args.return_mesh:
             self.mesh = None
             self.return_mesh = True
-            assert (not args.inpaint_bg), "inpaint_bg is not supported when return_mesh is True"
+            assert (
+                not args.inpaint_bg
+            ), "inpaint_bg is not supported when return_mesh is True"
 
         if args.use_sharp:
             print("\033[92m" + "=" * 80 + "\033[0m")
-            print("\033[95m 🚀 INFO: You are using the ml-sharp experimental feature to generate the world \033[0m")
+            print(
+                "\033[95m 🚀 INFO: You are using the ml-sharp experimental feature to generate the world \033[0m"
+            )
             print("\033[92m" + "=" * 80 + "\033[0m")
 
         if args.inpaint_bg:
             print("\033[93m" + "!" * 70 + "\033[0m")
-            print("\033[93m⚠️  WARNING: You are using the inpaint_bg experimental feature ⚠️\033[0m")
-            print("\033[93m⚠️  This feature may produce worse results than the default mode ⚠️\033[0m")
+            print(
+                "\033[93m⚠️  WARNING: You are using the inpaint_bg experimental feature ⚠️\033[0m"
+            )
+            print(
+                "\033[93m⚠️  This feature may produce worse results than the default mode ⚠️\033[0m"
+            )
             print("\033[93m" + "!" * 70 + "\033[0m")
-        
+
         mode = "t2s" if args.image is None else "i2s"
-        self.worldgen = WorldGen(mode=mode, 
-                                 use_sharp=args.use_sharp,
-                                 inpaint_bg=args.inpaint_bg, 
-                                 resolution=args.resolution,
-                                 device=self.device,
-                                 low_vram=args.low_vram)
+        self.worldgen = WorldGen(
+            mode=mode,
+            use_sharp=args.use_sharp,
+            inpaint_bg=args.inpaint_bg,
+            resolution=args.resolution,
+            device=self.device,
+            low_vram=args.low_vram,
+        )
         self.args = args
         self.frames = []
         self.start_camera = None
@@ -107,7 +118,7 @@ class ViserServer:
             opacities=splat.opacities,
             covariances=splat.covariances,
         )
-    
+
     def add_mesh(self, mesh: o3d.geometry.TriangleMesh):
         if self.args.save_scene:
             file_path = os.path.join(self.args.output_dir, "mesh.glb")
@@ -117,13 +128,17 @@ class ViserServer:
         colors = np.asarray(mesh.vertex_colors)
         trimesh_mesh = trimesh.Trimesh(vertices=vertices, faces=faces)
         trimesh_mesh.visual.vertex_colors = colors
-        self.scene_mesh_handle = self.server.scene.add_mesh_trimesh(name="/scene_mesh", mesh=trimesh_mesh)
+        self.scene_mesh_handle = self.server.scene.add_mesh_trimesh(
+            name="/scene_mesh", mesh=trimesh_mesh
+        )
 
     def add_original_camera(self):
         h, w = 1080, 1920
         fov = np.deg2rad(90)
         aspect = w / h
-        self.original_camera = self.server.scene.add_camera_frustum("original_camera", fov, aspect)
+        self.original_camera = self.server.scene.add_camera_frustum(
+            "original_camera", fov, aspect
+        )
         self.init_h, self.init_w = h, w
         self.original_camera.visible = False
 
@@ -131,15 +146,15 @@ class ViserServer:
         self.original_camera.visible = False
         for frame in self.frames:
             frame.visible = False
-        
-        if hasattr(self, 'gs_transform_controls'):
+
+        if hasattr(self, "gs_transform_controls"):
             self.gs_transform_controls.scale = 0.0
 
     def restore_render_visibility(self):
         self.original_camera.visible = True
         for frame in self.frames:
             frame.visible = True
-        if hasattr(self, 'gs_transform_controls'):
+        if hasattr(self, "gs_transform_controls"):
             self.gs_transform_controls.scale = 2.0
 
     def save_novel_views(self, client):
@@ -149,15 +164,19 @@ class ViserServer:
         render_fov_deg = self.render_fov_input.value
         render_fov_rad = np.deg2rad(render_fov_deg)
 
-        print(f"Starting to save novel views ({render_h}x{render_w}, FoV: {render_fov_deg}°)")
+        print(
+            f"Starting to save novel views ({render_h}x{render_w}, FoV: {render_fov_deg}°)"
+        )
         image_dir = os.path.join(self.args.output_dir, "images")
         os.makedirs(image_dir, exist_ok=True)
         os.makedirs(self.args.output_dir, exist_ok=True)
-        
+
         # Render all cameras
         start_idx = 0
         self.prepare_render_visibility()
-        rgb_video_writer = imageio.get_writer(os.path.join(self.args.output_dir, "rgb.mp4"), fps=30)
+        rgb_video_writer = imageio.get_writer(
+            os.path.join(self.args.output_dir, "rgb.mp4"), fps=30
+        )
         for i, frame in tqdm(enumerate(self.frames), total=len(self.frames)):
             # Use values from UI for rendering
             rendered_image = client.get_render(
@@ -165,7 +184,7 @@ class ViserServer:
                 width=render_w,
                 wxyz=frame.wxyz,
                 position=frame.position,
-                fov=render_fov_rad # Use FoV from UI (in radians)
+                fov=render_fov_rad,  # Use FoV from UI (in radians)
             )
             imageio.imwrite(f"{image_dir}/{i+start_idx:04d}.png", rendered_image)
             rgb_video_writer.append_data(rendered_image)
@@ -187,6 +206,7 @@ class ViserServer:
                     client.camera.wxyz = f.wxyz
                     client.camera.position = f.position
                     client.camera.fov = f.fov
+
             return click_handler
 
         if self.start_camera is None:
@@ -200,7 +220,7 @@ class ViserServer:
             )
             self.start_camera.on_click(create_click_handler(self.start_camera))
             self.frames.append(self.start_camera)
-            return 
+            return
 
         start_wxyz = self.start_camera.wxyz
         start_position = self.start_camera.position
@@ -210,11 +230,13 @@ class ViserServer:
         for i in range(1, steps + 1):
             # Calculate interpolation factor (0 to 1)
             t = i / steps
-            
+
             # Apply ease-in-out effect (cubic bezier)
             t_eased = t * t * (3 - 2 * t)  # Smooth step function for ease-in-out
 
-            interp_position = t_eased * current_position + (1 - t_eased) * start_position
+            interp_position = (
+                t_eased * current_position + (1 - t_eased) * start_position
+            )
             interp_wxyz = quaternion_slerp(start_wxyz, current_wxyz, t_eased)
 
             c2w = torch.eye(4, dtype=torch.float64, device=self.device)
@@ -265,7 +287,11 @@ class ViserServer:
 
         with client.gui.add_folder("Render Settings"):
             self.render_fov_input = client.gui.add_number(
-                "Render FoV (deg)", initial_value=initial_fov_deg, min=1.0, max=179.0, step=5
+                "Render FoV (deg)",
+                initial_value=initial_fov_deg,
+                min=1.0,
+                max=179.0,
+                step=5,
             )
             self.render_height_input = client.gui.add_number(
                 "Render Height", initial_value=self.init_h, min=64, max=4096, step=1
@@ -284,12 +310,18 @@ class ViserServer:
         if self.args.pano_image is not None:
             pano_image = Image.open(self.args.pano_image).convert("RGB")
             pano_image = pano_image.resize((2048, 1024))
-            scene = self.worldgen._generate_world(pano_image, return_mesh=self.return_mesh)
+            scene = self.worldgen._generate_world(
+                pano_image, return_mesh=self.return_mesh
+            )
         elif self.args.image is not None:
             image = Image.open(self.args.image).convert("RGB")
-            scene = self.worldgen.generate_world(self.args.prompt, image, return_mesh=self.return_mesh)
+            scene = self.worldgen.generate_world(
+                self.args.prompt, image, return_mesh=self.return_mesh
+            )
         else:
-            scene = self.worldgen.generate_world(self.args.prompt, return_mesh=self.return_mesh)
+            scene = self.worldgen.generate_world(
+                self.args.prompt, return_mesh=self.return_mesh
+            )
         return scene
 
     def set_bg(self, splat: SplatFile):
@@ -312,12 +344,15 @@ class ViserServer:
 
         print("\033[92m" + "=" * 70 + "\033[0m")
         print("\033[95m✨ World successfully generated! ✨\033[0m")
-        print("\033[95mOpen your browser at http://localhost:8080 to view the scene\033[0m")
+        print(
+            "\033[95mOpen your browser at http://localhost:8080 to view the scene\033[0m"
+        )
         print("\033[92m" + "=" * 70 + "\033[0m")
 
         @self.server.on_client_connect
         def connect(client: viser.ClientHandle) -> None:
             self.create_ui(client)
+
             @self.original_camera.on_click
             def _(_):
                 with client.atomic():
@@ -333,7 +368,6 @@ class ViserServer:
             def _(_):
                 self.add_interpolated_cameras(client)
 
-
         try:
             while True:
                 time.sleep(1.0)
@@ -343,18 +377,51 @@ class ViserServer:
 
 if __name__ == "__main__":
     import argparse
+
     parser = argparse.ArgumentParser(description="World Generation Demo with Viser")
     parser.add_argument("--prompt", "-p", type=str, help="Prompt for world generation")
     parser.add_argument("--image", "-i", type=str, help="Path to input image")
-    parser.add_argument("--output_dir", "-o", type=str, default="output", help="Path to output directory")
-    parser.add_argument("--resolution", "-r", type=int, default=1600, help="Resolution of the generated world")
-    parser.add_argument("--pano_image", type=str, default=None, help="Path to input Panorama image")
-    parser.add_argument("--use_sharp", action="store_true", help="Whether to use the ml-sharp experimental feature")
-    parser.add_argument("--inpaint_bg", action="store_true", help="Whether to inpaint the background")
-    parser.add_argument("--return_mesh", action="store_true", help="Whether to return the mesh")
-    parser.add_argument("--save_scene", action="store_true", help="Whether to save the scene")
-    parser.add_argument("--low_vram", action="store_true", help="Enable low VRAM mode (auto-detected if GPU < 24GB)")
-    parser.add_argument("--no_low_vram", action="store_true", help="Force disable low VRAM mode even if GPU < 24GB")
+    parser.add_argument(
+        "--output_dir",
+        "-o",
+        type=str,
+        default="output",
+        help="Path to output directory",
+    )
+    parser.add_argument(
+        "--resolution",
+        "-r",
+        type=int,
+        default=1600,
+        help="Resolution of the generated world",
+    )
+    parser.add_argument(
+        "--pano_image", type=str, default=None, help="Path to input Panorama image"
+    )
+    parser.add_argument(
+        "--use_sharp",
+        action="store_true",
+        help="Whether to use the ml-sharp experimental feature",
+    )
+    parser.add_argument(
+        "--inpaint_bg", action="store_true", help="Whether to inpaint the background"
+    )
+    parser.add_argument(
+        "--return_mesh", action="store_true", help="Whether to return the mesh"
+    )
+    parser.add_argument(
+        "--save_scene", action="store_true", help="Whether to save the scene"
+    )
+    parser.add_argument(
+        "--low_vram",
+        action="store_true",
+        help="Enable low VRAM mode (auto-detected if GPU < 24GB)",
+    )
+    parser.add_argument(
+        "--no_low_vram",
+        action="store_true",
+        help="Force disable low VRAM mode even if GPU < 24GB",
+    )
     args = parser.parse_args()
 
     # Auto-detect low VRAM unless explicitly disabled

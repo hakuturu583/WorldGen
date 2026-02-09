@@ -20,19 +20,24 @@ import cv2
 from collections import deque
 
 # Add CARLA Python API to path
-CARLA_EGG_PATH = os.environ.get('CARLA_PYTHON_API_PATH', None)
+CARLA_EGG_PATH = os.environ.get("CARLA_PYTHON_API_PATH", None)
 if CARLA_EGG_PATH and os.path.exists(CARLA_EGG_PATH):
     sys.path.append(CARLA_EGG_PATH)
 else:
     # Try to find CARLA egg file in common locations
-    carla_root = os.path.dirname(os.environ.get('CARLA_EXECUTABLE', '/home/masaya/Downloads/carla/Carla-0.10.0-Linux-Shipping/CarlaUnreal.sh'))
+    carla_root = os.path.dirname(
+        os.environ.get(
+            "CARLA_EXECUTABLE",
+            "/home/masaya/Downloads/carla/Carla-0.10.0-Linux-Shipping/CarlaUnreal.sh",
+        )
+    )
     possible_paths = [
-        os.path.join(carla_root, 'PythonAPI/carla/dist'),
-        '/opt/carla-simulator/PythonAPI/carla/dist',
+        os.path.join(carla_root, "PythonAPI/carla/dist"),
+        "/opt/carla-simulator/PythonAPI/carla/dist",
     ]
     for path in possible_paths:
         if os.path.exists(path):
-            egg_files = glob.glob(os.path.join(path, 'carla-*.egg'))
+            egg_files = glob.glob(os.path.join(path, "carla-*.egg"))
             if egg_files:
                 sys.path.append(egg_files[0])
                 break
@@ -41,8 +46,12 @@ try:
     import carla
 except ImportError:
     print("Error: Could not import CARLA Python API")
-    print("Please set CARLA_PYTHON_API_PATH environment variable or install CARLA wheel")
-    print("Example: export CARLA_PYTHON_API_PATH=/path/to/carla/PythonAPI/carla/dist/carla-0.9.15-py3.11-linux-x86_64.egg")
+    print(
+        "Please set CARLA_PYTHON_API_PATH environment variable or install CARLA wheel"
+    )
+    print(
+        "Example: export CARLA_PYTHON_API_PATH=/path/to/carla/PythonAPI/carla/dist/carla-0.9.15-py3.11-linux-x86_64.egg"
+    )
     sys.exit(1)
 
 from worldgen import WorldGen
@@ -65,21 +74,32 @@ class CARLAWorldGen:
         # Camera configuration (6 cameras at 60-degree intervals)
         self.num_cameras = 6
         self.camera_fov = 72.0  # Field of view in degrees
-        self.camera_angles = [i * 60 for i in range(self.num_cameras)]  # [0, 60, 120, 180, 240, 300]
+        self.camera_angles = [
+            i * 60 for i in range(self.num_cameras)
+        ]  # [0, 60, 120, 180, 240, 300]
 
     def start_carla(self):
         """Start CARLA simulator"""
-        carla_executable = os.environ.get('CARLA_EXECUTABLE',
-                                          '/home/masaya/Downloads/carla/Carla-0.10.0-Linux-Shipping/CarlaUnreal.sh')
+        carla_executable = os.environ.get(
+            "CARLA_EXECUTABLE",
+            "/home/masaya/Downloads/carla/Carla-0.10.0-Linux-Shipping/CarlaUnreal.sh",
+        )
 
         if not os.path.exists(carla_executable):
             raise FileNotFoundError(f"CARLA executable not found at {carla_executable}")
 
         print(f"Starting CARLA from {carla_executable}...")
+
+        # Build command line arguments
+        cmd_args = [carla_executable]
+        if not self.args.with_ui:
+            cmd_args.append("-RenderOffScreen")
+            print("Starting CARLA in off-screen rendering mode (no UI)")
+        else:
+            print("Starting CARLA with UI enabled")
+
         self.carla_process = subprocess.Popen(
-            [carla_executable, '-RenderOffScreen'],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL
+            cmd_args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
         )
 
         # Wait for CARLA to start
@@ -89,7 +109,7 @@ class CARLAWorldGen:
     def connect_to_carla(self):
         """Connect to CARLA server"""
         print("Connecting to CARLA server...")
-        self.client = carla.Client('localhost', 2000)
+        self.client = carla.Client("localhost", 2000)
         self.client.set_timeout(10.0)
         self.world = self.client.get_world()
 
@@ -115,7 +135,7 @@ class CARLAWorldGen:
         blueprint_library = self.world.get_blueprint_library()
 
         # Get a random vehicle blueprint
-        vehicle_bp = blueprint_library.filter('vehicle.*')[0]
+        vehicle_bp = blueprint_library.filter("vehicle.*")[0]
 
         # Get spawn points
         spawn_points = self.world.get_map().get_spawn_points()
@@ -133,21 +153,111 @@ class CARLAWorldGen:
         # Configure Traffic Manager behavior for this specific vehicle
         self.tm.auto_lane_change(self.vehicle, True)  # Enable lane changes
         self.tm.distance_to_leading_vehicle(self.vehicle, 2.5)  # Safe distance
-        self.tm.vehicle_percentage_speed_difference(self.vehicle, -20)  # Drive slightly slower
+        self.tm.vehicle_percentage_speed_difference(
+            self.vehicle, -20
+        )  # Drive slightly slower
         self.tm.ignore_lights_percentage(self.vehicle, 0)  # Obey all traffic lights
 
         print(f"Spawned NPC vehicle: {vehicle_bp.id} at {spawn_point.location}")
+
+        # Setup spectator camera if UI is enabled
+        if self.args.with_ui:
+            self.setup_spectator_camera()
+
         return self.vehicle
+
+    def setup_spectator_camera(self):
+        """Set up spectator camera to follow the vehicle from behind and above"""
+        if self.vehicle is None:
+            print("Warning: No vehicle to attach spectator camera to")
+            return
+
+        spectator = self.world.get_spectator()
+
+        # Camera position: behind (-X) and above (+Z) the vehicle
+        camera_offset_x = -8.0  # 8 meters behind
+        camera_offset_z = 4.0  # 4 meters above
+        camera_pitch = -15.0  # Look slightly downward
+
+        vehicle_transform = self.vehicle.get_transform()
+
+        # Calculate camera position in world coordinates
+        forward_vector = vehicle_transform.get_forward_vector()
+        up_vector = vehicle_transform.get_up_vector()
+
+        camera_location = carla.Location(
+            x=vehicle_transform.location.x
+            - forward_vector.x * camera_offset_x
+            + up_vector.x * camera_offset_z,
+            y=vehicle_transform.location.y
+            - forward_vector.y * camera_offset_x
+            + up_vector.y * camera_offset_z,
+            z=vehicle_transform.location.z
+            - forward_vector.z * camera_offset_x
+            + up_vector.z * camera_offset_z,
+        )
+
+        camera_rotation = carla.Rotation(
+            pitch=vehicle_transform.rotation.pitch + camera_pitch,
+            yaw=vehicle_transform.rotation.yaw,
+            roll=vehicle_transform.rotation.roll,
+        )
+
+        spectator_transform = carla.Transform(camera_location, camera_rotation)
+        spectator.set_transform(spectator_transform)
+
+        print(
+            f"Spectator camera positioned {camera_offset_x}m behind and {camera_offset_z}m above vehicle"
+        )
+
+    def update_spectator_camera(self):
+        """Update spectator camera to follow vehicle (call this in render loop)"""
+        if not self.args.with_ui or self.vehicle is None:
+            return
+
+        spectator = self.world.get_spectator()
+
+        # Camera position settings
+        camera_offset_x = -8.0  # 8 meters behind
+        camera_offset_z = 4.0  # 4 meters above
+        camera_pitch = -15.0  # Look slightly downward
+
+        vehicle_transform = self.vehicle.get_transform()
+
+        # Calculate camera position
+        forward_vector = vehicle_transform.get_forward_vector()
+        up_vector = vehicle_transform.get_up_vector()
+
+        camera_location = carla.Location(
+            x=vehicle_transform.location.x
+            - forward_vector.x * camera_offset_x
+            + up_vector.x * camera_offset_z,
+            y=vehicle_transform.location.y
+            - forward_vector.y * camera_offset_x
+            + up_vector.y * camera_offset_z,
+            z=vehicle_transform.location.z
+            - forward_vector.z * camera_offset_x
+            + up_vector.z * camera_offset_z,
+        )
+
+        camera_rotation = carla.Rotation(
+            pitch=vehicle_transform.rotation.pitch + camera_pitch,
+            yaw=vehicle_transform.rotation.yaw,
+            roll=vehicle_transform.rotation.roll,
+        )
+
+        spectator_transform = carla.Transform(camera_location, camera_rotation)
+        spectator.set_transform(spectator_transform)
 
     def attach_cameras(self):
         """Attach 6 cameras around the vehicle at 60-degree intervals"""
         blueprint_library = self.world.get_blueprint_library()
-        camera_bp = blueprint_library.find('sensor.camera.rgb')
+        camera_bp = blueprint_library.find("sensor.camera.rgb")
 
         # Set camera parameters
-        camera_bp.set_attribute('image_size_x', str(self.args.camera_width))
-        camera_bp.set_attribute('image_size_y', str(self.args.camera_height))
-        camera_bp.set_attribute('fov', str(self.camera_fov))
+        camera_bp.set_attribute("image_size_x", str(self.args.camera_width))
+        camera_bp.set_attribute("image_size_y", str(self.args.camera_height))
+        camera_bp.set_attribute("fov", str(self.camera_fov))
 
         # Camera mounting position on vehicle (top of vehicle)
         camera_height = 2.5
@@ -156,20 +266,20 @@ class CARLAWorldGen:
             # Calculate camera transform
             camera_transform = carla.Transform(
                 carla.Location(x=0.0, y=0.0, z=camera_height),
-                carla.Rotation(pitch=0.0, yaw=angle, roll=0.0)
+                carla.Rotation(pitch=0.0, yaw=angle, roll=0.0),
             )
 
             # Spawn camera
             camera = self.world.spawn_actor(
-                camera_bp,
-                camera_transform,
-                attach_to=self.vehicle
+                camera_bp, camera_transform, attach_to=self.vehicle
             )
 
             # Setup callback
             camera_id = f"camera_{i}"
             self.camera_images[camera_id] = None
-            camera.listen(lambda image, cam_id=camera_id: self._camera_callback(image, cam_id))
+            camera.listen(
+                lambda image, cam_id=camera_id: self._camera_callback(image, cam_id)
+            )
 
             self.camera_sensors.append(camera)
             print(f"Attached camera {i} at {angle}° (FOV: {self.camera_fov}°)")
@@ -230,7 +340,7 @@ class CARLAWorldGen:
             inpaint_bg=False,
             resolution=self.args.resolution,
             device=self.device,
-            low_vram=self.args.low_vram
+            low_vram=self.args.low_vram,
         )
 
         # Generate world from panorama
@@ -253,7 +363,9 @@ class CARLAWorldGen:
         quats = torch.tensor(splat.quats, device=self.device, dtype=torch.float32)
         scales = torch.tensor(splat.scales, device=self.device, dtype=torch.float32)
         colors = torch.tensor(splat.rgbs, device=self.device, dtype=torch.float32)
-        opacities = torch.tensor(splat.opacities, device=self.device, dtype=torch.float32)
+        opacities = torch.tensor(
+            splat.opacities, device=self.device, dtype=torch.float32
+        )
 
         # Rendering parameters
         render_width = self.args.render_width
@@ -266,14 +378,14 @@ class CARLAWorldGen:
         cx = render_width / 2
         cy = render_height / 2
 
-        K = torch.tensor([
-            [fx, 0, cx],
-            [0, fy, cy],
-            [0, 0, 1]
-        ], device=self.device, dtype=torch.float32)
+        K = torch.tensor(
+            [[fx, 0, cx], [0, fy, cy], [0, 0, 1]],
+            device=self.device,
+            dtype=torch.float32,
+        )
 
         # Video writer
-        writer = imageio.get_writer(video_path, fps=20, codec='libx264')
+        writer = imageio.get_writer(video_path, fps=20, codec="libx264")
 
         # Simulation loop
         start_time = time.time()
@@ -284,6 +396,9 @@ class CARLAWorldGen:
         while time.time() - start_time < self.args.simulation_time:
             # Tick CARLA world
             self.world.tick()
+
+            # Update spectator camera to follow vehicle
+            self.update_spectator_camera()
 
             # Capture camera images
             if not self.capture_camera_images():
@@ -302,22 +417,27 @@ class CARLAWorldGen:
                 camera_roll = vehicle_transform.rotation.roll
 
                 # Convert CARLA transform to camera matrix
-                rotation = R_scipy.from_euler('zyx', [
-                    np.deg2rad(camera_yaw),
-                    np.deg2rad(camera_pitch),
-                    np.deg2rad(camera_roll)
-                ])
+                rotation = R_scipy.from_euler(
+                    "zyx",
+                    [
+                        np.deg2rad(camera_yaw),
+                        np.deg2rad(camera_pitch),
+                        np.deg2rad(camera_roll),
+                    ],
+                )
 
                 # CARLA uses left-handed coordinate system, convert to right-handed
                 rotation_matrix = rotation.as_matrix()
 
                 # Create view matrix (world to camera)
                 camera_location = vehicle_transform.location
-                camera_pos = np.array([
-                    camera_location.x,
-                    camera_location.y,
-                    camera_location.z + 2.5  # Camera height
-                ])
+                camera_pos = np.array(
+                    [
+                        camera_location.x,
+                        camera_location.y,
+                        camera_location.z + 2.5,  # Camera height
+                    ]
+                )
 
                 # Build camera-to-world matrix
                 c2w = np.eye(4)
@@ -351,11 +471,17 @@ class CARLAWorldGen:
                 except Exception as e:
                     print(f"Rendering error: {e}")
                     # Use black frame as fallback
-                    rendered_frames.append(np.zeros((render_height, render_width, 3), dtype=np.uint8))
+                    rendered_frames.append(
+                        np.zeros((render_height, render_width, 3), dtype=np.uint8)
+                    )
 
             # Combine 6 camera views into a single frame (2x3 grid)
-            top_row = np.hstack([rendered_frames[0], rendered_frames[1], rendered_frames[2]])
-            bottom_row = np.hstack([rendered_frames[3], rendered_frames[4], rendered_frames[5]])
+            top_row = np.hstack(
+                [rendered_frames[0], rendered_frames[1], rendered_frames[2]]
+            )
+            bottom_row = np.hstack(
+                [rendered_frames[3], rendered_frames[4], rendered_frames[5]]
+            )
             combined_frame = np.vstack([top_row, bottom_row])
 
             # Write frame
@@ -364,7 +490,9 @@ class CARLAWorldGen:
 
             if frame_count % 20 == 0:
                 elapsed = time.time() - start_time
-                print(f"Rendered {frame_count} frames ({elapsed:.1f}s / {self.args.simulation_time}s)")
+                print(
+                    f"Rendered {frame_count} frames ({elapsed:.1f}s / {self.args.simulation_time}s)"
+                )
 
         writer.close()
         print(f"Saved video to {video_path}")
@@ -439,14 +567,15 @@ class CARLAWorldGen:
             # Render with gsplat
             self.render_with_gsplat(splat, self.args.output_dir)
 
-            print("\n" + "="*70)
+            print("\n" + "=" * 70)
             print("✨ CARLA integration completed successfully! ✨")
             print(f"Output directory: {self.args.output_dir}")
-            print("="*70)
+            print("=" * 70)
 
         except Exception as e:
             print(f"Error: {e}")
             import traceback
+
             traceback.print_exc()
         finally:
             self.cleanup()
@@ -456,18 +585,36 @@ def main():
     parser = argparse.ArgumentParser(description="CARLA Integration for WorldGen")
 
     # CARLA settings
-    parser.add_argument("--start_carla", action="store_true", help="Start CARLA simulator")
-    parser.add_argument("--simulation_time", type=float, default=10.0, help="Simulation time in seconds")
+    parser.add_argument(
+        "--start_carla", action="store_true", help="Start CARLA simulator"
+    )
+    parser.add_argument(
+        "--with_ui",
+        action="store_true",
+        help="Start CARLA with UI (disable off-screen rendering)",
+    )
+    parser.add_argument(
+        "--simulation_time", type=float, default=10.0, help="Simulation time in seconds"
+    )
 
     # Camera settings
     parser.add_argument("--camera_width", type=int, default=640, help="Camera width")
     parser.add_argument("--camera_height", type=int, default=480, help="Camera height")
 
     # WorldGen settings
-    parser.add_argument("--prompt", "-p", type=str, default="A beautiful street scene",
-                       help="Prompt for world generation")
-    parser.add_argument("--resolution", type=int, default=1600, help="Resolution for GS generation")
-    parser.add_argument("--use_sharp", action="store_true", help="Use ml-sharp experimental feature")
+    parser.add_argument(
+        "--prompt",
+        "-p",
+        type=str,
+        default="A beautiful street scene",
+        help="Prompt for world generation",
+    )
+    parser.add_argument(
+        "--resolution", type=int, default=1600, help="Resolution for GS generation"
+    )
+    parser.add_argument(
+        "--use_sharp", action="store_true", help="Use ml-sharp experimental feature"
+    )
     parser.add_argument("--low_vram", action="store_true", help="Enable low VRAM mode")
 
     # Rendering settings
@@ -475,8 +622,9 @@ def main():
     parser.add_argument("--render_height", type=int, default=480, help="Render height")
 
     # Output settings
-    parser.add_argument("--output_dir", "-o", type=str, default="carla_output",
-                       help="Output directory")
+    parser.add_argument(
+        "--output_dir", "-o", type=str, default="carla_output", help="Output directory"
+    )
 
     args = parser.parse_args()
 

@@ -39,9 +39,18 @@ def matrix_to_quaternion(matrix: torch.Tensor) -> torch.Tensor:
         quat[mask0, 3] = (matrix[mask0, 1, 0] - matrix[mask0, 0, 1]) / s
 
     # Case 2: m00 is the largest diagonal element
-    mask1 = (~mask0) & (matrix[:, 0, 0] > matrix[:, 1, 1]) & (matrix[:, 0, 0] > matrix[:, 2, 2])
+    mask1 = (
+        (~mask0)
+        & (matrix[:, 0, 0] > matrix[:, 1, 1])
+        & (matrix[:, 0, 0] > matrix[:, 2, 2])
+    )
     if mask1.any():
-        s = torch.sqrt(1.0 + matrix[mask1, 0, 0] - matrix[mask1, 1, 1] - matrix[mask1, 2, 2]) * 2
+        s = (
+            torch.sqrt(
+                1.0 + matrix[mask1, 0, 0] - matrix[mask1, 1, 1] - matrix[mask1, 2, 2]
+            )
+            * 2
+        )
         quat[mask1, 0] = (matrix[mask1, 2, 1] - matrix[mask1, 1, 2]) / s
         quat[mask1, 1] = 0.25 * s
         quat[mask1, 2] = (matrix[mask1, 0, 1] + matrix[mask1, 1, 0]) / s
@@ -50,7 +59,12 @@ def matrix_to_quaternion(matrix: torch.Tensor) -> torch.Tensor:
     # Case 3: m11 is the largest diagonal element
     mask2 = (~mask0) & (~mask1) & (matrix[:, 1, 1] > matrix[:, 2, 2])
     if mask2.any():
-        s = torch.sqrt(1.0 + matrix[mask2, 1, 1] - matrix[mask2, 0, 0] - matrix[mask2, 2, 2]) * 2
+        s = (
+            torch.sqrt(
+                1.0 + matrix[mask2, 1, 1] - matrix[mask2, 0, 0] - matrix[mask2, 2, 2]
+            )
+            * 2
+        )
         quat[mask2, 0] = (matrix[mask2, 0, 2] - matrix[mask2, 2, 0]) / s
         quat[mask2, 1] = (matrix[mask2, 0, 1] + matrix[mask2, 1, 0]) / s
         quat[mask2, 2] = 0.25 * s
@@ -59,7 +73,12 @@ def matrix_to_quaternion(matrix: torch.Tensor) -> torch.Tensor:
     # Case 4: m22 is the largest diagonal element
     mask3 = (~mask0) & (~mask1) & (~mask2)
     if mask3.any():
-        s = torch.sqrt(1.0 + matrix[mask3, 2, 2] - matrix[mask3, 0, 0] - matrix[mask3, 1, 1]) * 2
+        s = (
+            torch.sqrt(
+                1.0 + matrix[mask3, 2, 2] - matrix[mask3, 0, 0] - matrix[mask3, 1, 1]
+            )
+            * 2
+        )
         quat[mask3, 0] = (matrix[mask3, 1, 0] - matrix[mask3, 0, 1]) / s
         quat[mask3, 1] = (matrix[mask3, 0, 2] + matrix[mask3, 2, 0]) / s
         quat[mask3, 2] = (matrix[mask3, 1, 2] + matrix[mask3, 2, 1]) / s
@@ -101,7 +120,9 @@ def quaternion_to_matrix(quaternion: torch.Tensor) -> torch.Tensor:
     wy = w * y
     wz = w * z
 
-    matrix = torch.zeros((quaternion.shape[0], 3, 3), dtype=quaternion.dtype, device=quaternion.device)
+    matrix = torch.zeros(
+        (quaternion.shape[0], 3, 3), dtype=quaternion.dtype, device=quaternion.device
+    )
 
     matrix[:, 0, 0] = 1 - 2 * (yy + zz)
     matrix[:, 0, 1] = 2 * (xy - wz)

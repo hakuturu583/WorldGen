@@ -31,12 +31,13 @@ from worldgen.utils.equirectangular import (
     extract_overlapping_views,
     get_view_extrinsics,
     merge_with_consensus,
-    rotate_quaternions
+    rotate_quaternions,
 )
 
 from worldgen.utils.splat_utils import SplatFile
 
 DEFAULT_MODEL_URL = "https://ml-site.cdn-apple.com/models/sharp/sharp_2572gikvuh.pt"
+
 
 def build_sharp_model(device: torch.device) -> RGBGaussianPredictor:
     """Build and load the pretrained Sharp model."""
@@ -45,6 +46,7 @@ def build_sharp_model(device: torch.device) -> RGBGaussianPredictor:
     predictor.load_state_dict(state_dict)
     predictor.eval()
     return predictor.to(device)
+
 
 @torch.no_grad()
 def predict_image(
@@ -56,7 +58,9 @@ def predict_image(
     """Predict Gaussians from an image."""
     internal_shape = (1536, 1536)
 
-    image_pt = torch.from_numpy(image.copy()).float().to(device).permute(2, 0, 1) / 255.0
+    image_pt = (
+        torch.from_numpy(image.copy()).float().to(device).permute(2, 0, 1) / 255.0
+    )
     _, height, width = image_pt.shape
     disparity_factor = torch.tensor([f_px / width]).float().to(device)
 
@@ -91,6 +95,7 @@ def predict_image(
 
     return gaussians
 
+
 @torch.no_grad()
 def predict_equirectangular(
     predictor: RGBGaussianPredictor,
@@ -120,7 +125,9 @@ def predict_equirectangular(
 
     # Convert image to tensor (C, H, W)
     equirect_image = np.array(equirect_image)
-    equirect_pt = torch.from_numpy(equirect_image.copy()).float().permute(2, 0, 1) / 255.0
+    equirect_pt = (
+        torch.from_numpy(equirect_image.copy()).float().permute(2, 0, 1) / 255.0
+    )
     equirect_pt = equirect_pt.to(device)
     views = extract_overlapping_views(
         equirect_pt,
@@ -174,7 +181,6 @@ def predict_equirectangular(
     quats = merged_gaussians.quaternions.squeeze(0)
     colors = merged_gaussians.colors.squeeze(0)
     opacities = merged_gaussians.opacities.squeeze(0).unsqueeze(-1)
-
 
     R = quaternion_to_matrix(quats)
     S = torch.diag_embed(scales)
