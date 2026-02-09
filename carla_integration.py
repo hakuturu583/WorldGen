@@ -103,6 +103,11 @@ class CARLAWorldGen:
         self.tm = self.client.get_trafficmanager(8000)
         self.tm.set_synchronous_mode(True)
 
+        # Configure traffic manager for better behavior
+        self.tm.set_random_device_seed(0)  # Deterministic behavior
+        self.tm.set_global_distance_to_leading_vehicle(2.5)  # Safer driving
+        self.tm.global_percentage_speed_difference(0.0)  # Follow speed limits
+
         print("Connected to CARLA server")
 
     def spawn_npc_vehicle(self):
@@ -124,6 +129,12 @@ class CARLAWorldGen:
 
         # Set autopilot with traffic manager
         self.vehicle.set_autopilot(True, self.tm.get_port())
+
+        # Configure Traffic Manager behavior for this specific vehicle
+        self.tm.auto_lane_change(self.vehicle, True)  # Enable lane changes
+        self.tm.distance_to_leading_vehicle(self.vehicle, 2.5)  # Safe distance
+        self.tm.vehicle_percentage_speed_difference(self.vehicle, -20)  # Drive slightly slower
+        self.tm.ignore_lights_percentage(self.vehicle, 0)  # Obey all traffic lights
 
         print(f"Spawned NPC vehicle: {vehicle_bp.id} at {spawn_point.location}")
         return self.vehicle

@@ -230,6 +230,12 @@ class CARLAWorldGenSimple:
         self.vehicle = self.world.spawn_actor(vehicle_bp, spawn_point)
         self.vehicle.set_autopilot(True, self.tm.get_port())
 
+        # Configure Traffic Manager behavior for this specific vehicle
+        self.tm.auto_lane_change(self.vehicle, True)  # Enable lane changes
+        self.tm.distance_to_leading_vehicle(self.vehicle, 2.5)  # Safe distance
+        self.tm.vehicle_percentage_speed_difference(self.vehicle, -20)  # Drive slightly slower
+        self.tm.ignore_lights_percentage(self.vehicle, 0)  # Obey all traffic lights
+
         print(f"Spawned NPC vehicle: {vehicle_bp.id}")
         print(f"Vehicle actor ID: {self.vehicle.id}")
 
@@ -670,6 +676,13 @@ class CARLAWorldGenSimple:
             vehicle_bp = blueprint_library.filter('vehicle.*')[0]
             self.vehicle = self.world.spawn_actor(vehicle_bp, selected_spawn_point)
             self.vehicle.set_autopilot(True, self.tm.get_port())
+
+            # Configure Traffic Manager behavior for this specific vehicle
+            self.tm.auto_lane_change(self.vehicle, True)  # Enable lane changes
+            self.tm.distance_to_leading_vehicle(self.vehicle, 2.5)  # Safe distance
+            self.tm.vehicle_percentage_speed_difference(self.vehicle, -20)  # Drive slightly slower
+            self.tm.ignore_lights_percentage(self.vehicle, 0)  # Obey all traffic lights
+
             print(f"NPC vehicle spawned with autopilot (no sensors)")
             print(f"Vehicle ID: {self.vehicle.id}, Type: {vehicle_bp.id}")
 
