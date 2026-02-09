@@ -4,8 +4,9 @@ import math
 import torch
 import torch.nn.functional as F
 import torch.utils.data
-from pytorch3d.transforms import quaternion_to_matrix
 from PIL import Image
+
+from worldgen.utils.transform_utils import quaternion_to_matrix
 
 from sharp.models import (
     PredictorParams,

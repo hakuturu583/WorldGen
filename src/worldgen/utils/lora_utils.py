@@ -17,12 +17,13 @@ def load_and_fix_lora(lora_path: str) -> Tuple[Dict[str, torch.Tensor], float]:
         state_dict = safetensors.torch.load_file(lora_path)
     else:
         state_dict = torch.load(lora_path, map_location="cpu")
-    
-    # Get reference shapes from the first key
+
+    # Get reference shapes and dtype from the first key
     first_key = next(iter(state_dict.keys()))
     first_tensor = state_dict[first_key]
     rank = first_tensor.shape[0]
     in_features = first_tensor.shape[1]
+    reference_dtype = first_tensor.dtype
     
     # Define required components for each block type with their specific shapes
     single_block_components = {
@@ -76,14 +77,17 @@ def load_and_fix_lora(lora_path: str) -> Tuple[Dict[str, torch.Tensor], float]:
         for component, shape in single_block_components.items():
             key = f"transformer.single_transformer_blocks.{block_num}.{component}"
             if key not in state_dict:
-                state_dict[key] = torch.zeros(shape)
-    
+                # Use very small random values instead of zeros to ensure proper storage
+                # This is necessary because nunchaku's C++ backend doesn't handle zero tensors well
+                state_dict[key] = torch.randn(shape, dtype=reference_dtype, device='cpu') * 1e-10
+
     # Create missing weights for transformer blocks (0-28)
     for block_num in range(29):  # Example LoRA has blocks 0-28
         for component, shape in transformer_block_components.items():
             key = f"transformer.transformer_blocks.{block_num}.{component}"
             if key not in state_dict:
-                state_dict[key] = torch.zeros(shape)
+                # Use very small random values instead of zeros to ensure proper storage
+                state_dict[key] = torch.randn(shape, dtype=reference_dtype, device='cpu') * 1e-10
     
     # Return the state dict and weight (1.0 for now)
     return state_dict, 1.0

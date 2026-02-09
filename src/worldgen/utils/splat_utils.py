@@ -1,8 +1,9 @@
 
 import numpy as np
 import torch
-from pytorch3d.transforms import matrix_to_quaternion
 from plyfile import PlyData, PlyElement
+
+from .transform_utils import matrix_to_quaternion
 
 class SplatFile:
     def __init__(

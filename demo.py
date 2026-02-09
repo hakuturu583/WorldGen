@@ -353,12 +353,18 @@ if __name__ == "__main__":
     parser.add_argument("--inpaint_bg", action="store_true", help="Whether to inpaint the background")
     parser.add_argument("--return_mesh", action="store_true", help="Whether to return the mesh")
     parser.add_argument("--save_scene", action="store_true", help="Whether to save the scene")
-    parser.add_argument("--low_vram", action="store_true", help="Whether to use low VRAM")
+    parser.add_argument("--low_vram", action="store_true", help="Enable low VRAM mode (auto-detected if GPU < 24GB)")
+    parser.add_argument("--no_low_vram", action="store_true", help="Force disable low VRAM mode even if GPU < 24GB")
     args = parser.parse_args()
 
-    if torch.cuda.get_device_properties(0).total_memory / (1024 ** 3) < 24:
-        print("Detected GPU VRAM less than 24GB, setting low_vram to True")
-        args.low_vram = True
+    # Auto-detect low VRAM unless explicitly disabled
+    if not args.no_low_vram and not args.low_vram:
+        if torch.cuda.get_device_properties(0).total_memory / (1024 ** 3) < 24:
+            print("Detected GPU VRAM less than 24GB, setting low_vram to True")
+            args.low_vram = True
+    elif args.no_low_vram:
+        args.low_vram = False
+        print("Low VRAM mode explicitly disabled")
 
     server = ViserServer(args)
     server.run()

@@ -17,24 +17,26 @@ def build_pano_gen_model(lora_path=None, device="cuda", low_vram=True):
         lora_path = hf_hub_download(repo_id="LeoXie/WorldGen", filename=f"models--WorldGen-Flux-Lora/worldgen_text2scene.safetensors")
     
     if low_vram:
-        # Get precision and initialize Nunchaku transformer
-        precision = get_precision()
-        print(f"Using Nunchaku with {precision} precision")
-        transformer = NunchakuFluxTransformer2dModel.from_pretrained(
-            f"mit-han-lab/svdq-{precision}-flux.1-dev",
-            offload=True
-        )
-        # Initialize pipeline with Nunchaku transformer
+        # NOTE: Nunchaku has critical bugs causing storage errors
+        # Using accelerate's sequential CPU offload instead
+        print("\033[92m" + "=" * 80 + "\033[0m")
+        print("\033[95m 💾 Using sequential CPU offload for low VRAM mode \033[0m")
+        print("\033[95m 📊 This will be slower but more memory efficient \033[0m")
+        print("\033[92m" + "=" * 80 + "\033[0m")
+
+        # Standard pipeline initialization
         pipe = FluxPipeline.from_pretrained(
             "black-forest-labs/FLUX.1-dev",
-            transformer=transformer,
-            torch_dtype=torch.bfloat16,
-            device=device
+            torch_dtype=torch.bfloat16
         )
-        # Load and fix LoRA weights
+        # Load LoRA weights
         print(f"Loading LoRA weights from: {lora_path}")
-        state_dict, _ = load_and_fix_lora(lora_path)
-        transformer.update_lora_params(state_dict)
+        pipe.load_lora_weights(lora_path)
+
+        # Use sequential CPU offload for maximum memory savings
+        pipe.enable_sequential_cpu_offload(device=device)
+        pipe.enable_vae_tiling()
+        return pipe
     else:
         # Standard pipeline initialization
         pipe = FluxPipeline.from_pretrained(
@@ -45,35 +47,37 @@ def build_pano_gen_model(lora_path=None, device="cuda", low_vram=True):
         # Load LoRA weights using standard diffusers method
         print(f"Loading LoRA weights from: {lora_path}")
         pipe.load_lora_weights(lora_path)
-    
-    pipe.enable_model_cpu_offload() # Save VRAM
-    pipe.enable_vae_tiling()
-    return pipe
+
+        pipe.enable_model_cpu_offload()
+        pipe.enable_vae_tiling()
+        return pipe
 
 def build_pano_fill_model(lora_path=None, device="cuda", low_vram=True):
-    """Build a panorama fill model with optional Nunchaku low VRAM support."""
+    """Build a panorama fill model with optional low VRAM support."""
     if lora_path is None:
         lora_path = hf_hub_download(repo_id="LeoXie/WorldGen", filename=f"models--WorldGen-Flux-Lora/worldgen_img2scene.safetensors")
-    
+
     if low_vram:
-        # Get precision and initialize Nunchaku transformer
-        precision = get_precision()
-        print(f"Using Nunchaku with {precision} precision")
-        transformer = NunchakuFluxTransformer2dModel.from_pretrained(
-            f"mit-han-lab/svdq-{precision}-flux.1-fill-dev",
-            offload=True
-        )
-        # Initialize pipeline with Nunchaku transformer
+        # NOTE: Nunchaku has critical bugs causing storage errors
+        # Using accelerate's sequential CPU offload instead
+        print("\033[92m" + "=" * 80 + "\033[0m")
+        print("\033[95m 💾 Using sequential CPU offload for low VRAM mode \033[0m")
+        print("\033[95m 📊 This will be slower but more memory efficient \033[0m")
+        print("\033[92m" + "=" * 80 + "\033[0m")
+
+        # Standard pipeline initialization
         pipe = FluxFillPipeline.from_pretrained(
             "black-forest-labs/FLUX.1-Fill-dev",
-            transformer=transformer,
-            torch_dtype=torch.bfloat16,
-            device=device
+            torch_dtype=torch.bfloat16
         )
-        # Load and fix LoRA weights
+        # Load LoRA weights
         print(f"Loading LoRA weights from: {lora_path}")
-        state_dict, _ = load_and_fix_lora(lora_path)
-        transformer.update_lora_params(state_dict)
+        pipe.load_lora_weights(lora_path)
+
+        # Use sequential CPU offload for maximum memory savings
+        pipe.enable_sequential_cpu_offload(device=device)
+        pipe.enable_vae_tiling()
+        return pipe
     else:
         # Standard pipeline initialization
         pipe = FluxFillPipeline.from_pretrained(
@@ -84,10 +88,10 @@ def build_pano_fill_model(lora_path=None, device="cuda", low_vram=True):
         # Load LoRA weights using standard diffusers method
         print(f"Loading LoRA weights from: {lora_path}")
         pipe.load_lora_weights(lora_path)
-    
-    pipe.enable_model_cpu_offload() # Save VRAM
-    pipe.enable_vae_tiling()
-    return pipe
+
+        pipe.enable_model_cpu_offload()
+        pipe.enable_vae_tiling()
+        return pipe
 
 def gen_pano_image(
         model,
